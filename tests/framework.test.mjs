@@ -67,6 +67,17 @@ try {
   assert.equal((await request('/api/trades/'+scalpId)).framework.delta,0.6);
   for (const patch of [{optionType:'invalid'},{strike:0},{delta:1.1},{delta:-1.1}]) await request('/api/trades','POST',{...scalp,framework:{...scalp.framework,...patch}},400);
   await request('/api/trades','POST',{...common,profile:'options_scalping',assetType:'Option',holdingStyle:'Swing',framework:{legs:[leg]}},400);
+  const capture = {spot_entry:25010,spot_exit:24950,delta_entry:-0.45,ce_oi_change_pct:60,pe_oi_change_pct:40,support_strike:24900,resistance_strike:25000,sr_distance_strikes:2,support_basis:['volume','oi'],resistance_basis:['oi_change']};
+  const captured = await request('/api/trades','POST',{...scalp,quantity:65,costs:0,framework:{...scalp.framework,capture}});
+  const distanceTrade = await request('/api/trades','POST',{...scalp,framework:{...scalp.framework,capture:{...capture,distance_from_safe_level:12.5}}});
+  assert.equal((await request('/api/trades/'+distanceTrade.id)).framework.capture.distance_from_safe_level,12.5);
+  const negativeDistance = await request('/api/trades','POST',{...scalp,framework:{...scalp.framework,capture:{...capture,distance_from_safe_level:-12.5}}});
+  assert.equal((await request('/api/trades/'+negativeDistance.id)).framework.capture.distance_from_safe_level,-12.5);
+  const capturedSaved = await request('/api/trades/'+captured.id);
+  assert.deepEqual(capturedSaved.framework.capture,capture);assert.equal(capturedSaved.quantity,65);assert.equal(capturedSaved.pnl,650);
+  await request('/api/trades/'+captured.id,'PUT',{...capturedSaved,comments:'Kept separately',framework:{...capturedSaved.framework,capture}});
+  assert.equal((await request('/api/trades/'+captured.id)).comments,'Kept separately');
+  for(const patch of [{ce_oi_change_pct:101},{support_basis:['invalid']},{spot_exit:null},{delta_entry:0.5}])await request('/api/trades','POST',{...scalp,framework:{...scalp.framework,capture:{...capture,...patch}}},400);
   const executions = [{action:'Entry',time:'2026-10-09T04:00:00Z',quantity:10,price:100,costs:1},{action:'Exit',time:'2026-10-09T04:30:00Z',quantity:4,price:120,costs:1}];
   const partial = await request('/api/trades','POST',{...common,status:'Open',exitDateTime:null,exitPrice:null,profile:'options_scalping',assetType:'Option',framework:{legs:[{...leg,exitPrice:null,markPrice:110,executions}]}});
   const result = await request('/api/trades/'+partial.id); assert.equal(result.realisedPnl,73); assert.equal(result.unrealisedPnl,60); assert.equal(result.pnl,null);

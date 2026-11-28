@@ -43,3 +43,37 @@ CSV exports include session ID, adherence, setup, market condition and full fram
 Tests cover inherited accounting, YAML parsing and template updates, plus strategy versions, historical date validation, sessions, trade linkage, batch state, image upload, authentication, cross-origin writes and R metrics.
 
 The dependency audit currently reports an upstream picomatch ReDoS advisory in build/install tooling (Vite and sqlite3's node-gyp dependency chain). The app does not accept user-supplied glob patterns. Review upstream patches when upgrading; do not downgrade runtime libraries solely to satisfy the audit.
+
+## Options scalping capture entry
+
+Options scalps use clean AOC YAML, quantity defaulting to 65 units, a separate
+Comments text box, and tag buttons outside YAML. Inputs are entry/exit times,
+CE/PE, strike, direction, entry/SL/target/exit prices, quantity, spot entry/exit,
+entry delta, CE/PE OI Change percentages, entry support/resistance strikes,
+distance in strikes, and both level bases. The batch resolves the configured
+option instrument. Ambiguous instruments require fixing batch/configuration.
+Times accept local IST or explicit +05:30 offsets. New trades use multiplier 1
+with quantities in units, avoiding applying lot size twice. Planned risk is
+entry-to-stop distance times quantity. Existing accounting settings, analysis,
+notes and framework templates are retained when editing. Captured context is
+saved in framework.capture; strategy and batch definitions remain unchanged.
+Screenshots may be attached by reopening the saved scalp.
+
+The general Form editor and other recording profiles remain available.
+`scripts/sync-journal-tags.py` adds categories/tags by name from a read-only
+Trading Journal connection. It backs up the destination and preserves existing
+IDs, custom tags and associations. It never writes to Trading Journal.
+
+The options scalping editor provides synchronized Form and YAML tabs for both
+new and existing trades. Switching tabs retains the same values, comments, tags
+and pending screenshots. Copy a screenshot and press Ctrl+V in the screenshot
+area (or an editor field); ordinary text paste still works. Pasted images are
+previewed and uploaded when the trade is saved. If an image upload fails after
+creation, retrying Save reuses that trade ID and retains unfinished images.
+The scalp viewer shows captured context rather than retired analysis fields
+and observation/source placeholders.
+
+Options scalping includes optional distance_from_safe_level, blank by default
+and entered manually as a signed number. New trade Comments start with
+Market conditions, Entry reason, and Analysis headings in both Form and YAML.
+Existing notes are preserved. Empty safe-level distance is accepted when saving.

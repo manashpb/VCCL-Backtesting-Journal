@@ -1,3 +1,5 @@
+import { contextKeys } from '../utils/scalpYaml';
+import { scalpLabels, basisLabels } from '../utils/scalpFields';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize, Minimize, X } from 'lucide-react';
 import { fetchTrade } from '../api';
@@ -94,7 +96,7 @@ export default function TradeViewer({ trade, position, count, onNavigate, onClos
         <div className="trade-viewer-details" aria-busy={!detail && !error}>
           <div className="section-heading"><h4>Trade details</h4><button className="btn btn-sm" onClick={() => onEdit(current.id)}>Edit trade</button></div>
           <dl className="trade-detail-grid">{[
-            ['Profile', profileNames[current.profile || 'prop']], ['Account', current.account || 'Personal'], ['Strategy', current.strategy || '—'],
+            ['Profile', profileNames[current.profile || 'prop']], ['Strike', current.framework?.strike ?? '—'], ['CE/PE', current.framework?.optionType || '—'],
             ['Asset / holding', `${current.assetType || current.contractType} / ${current.holdingStyle || '—'}`], ['Direction', current.direction], ['Status', current.status],
             ['Entry time (IST)', fmtIST(current.entryDateTime)], ['Exit time (IST)', fmtIST(current.exitDateTime)], ['Entry price', current.entryPrice], ['Exit price', current.exitPrice ?? '—'],
             ['Quantity', current.quantity], ['Stop / target', `${current.slPrice ?? '—'} / ${current.targetPrice ?? '—'}`], ['Gross P&L', fmtPnl(current.grossPnl)],
@@ -103,8 +105,8 @@ export default function TradeViewer({ trade, position, count, onNavigate, onClos
             ['Capital / margin', fmtMoney(current.capitalCommitted)], ['Realised P&L', fmtPnl(current.realisedPnl)], ['Unrealised P&L', fmtPnl(current.unrealisedPnl)]
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           <h4>Tags</h4><div className="tags-grid">{current.tagNames?.length ? current.tagNames.map((name, i) => <span className="tag-pill" key={i}>{name}</span>) : <span className="text-muted">No tags</span>}</div>
-          {current.framework && <><h4>Entry analysis</h4><dl className="trade-detail-grid">{fields.map(f => <div key={f.key}><dt>{f.label}</dt><dd>{current.framework?.analysis[f.key] ?? 'Not recorded'}</dd></div>)}</dl>
-            <p>Observed: {fmtIST(current.framework.observedAt)} · Source: {current.framework.source || 'Not recorded'}</p>
+          {current.framework && <>{current.profile === 'options_scalping' ? <><h4>Captured trade context</h4><dl className="trade-detail-grid">{contextKeys.map(key => {const value=current.framework?.capture?.[key] ?? (key==='delta_entry'?current.framework?.delta:undefined);return <div key={key}><dt>{scalpLabels[key]}</dt><dd>{Array.isArray(value)?value.map(v=>basisLabels[v]||v).join(' + '):value ?? 'Not recorded'}</dd></div>;})}</dl></> : <><h4>Entry analysis</h4><dl className="trade-detail-grid">{fields.map(f => <div key={f.key}><dt>{f.label}</dt><dd>{current.framework?.analysis[f.key] ?? 'Not recorded'}</dd></div>)}</dl>
+            <p>Observed: {fmtIST(current.framework.observedAt)} · Source: {current.framework.source || 'Not recorded'}</p></>}
             {current.framework.legs.length > 0 && <><h4>Legs</h4>{current.framework.legs.map((l, i) => <div className="trade-viewer-leg" key={i}><p>{l.side} {l.symbol} · {l.assetType} {l.optionType} {l.strike} · Expiry {l.expiry || '—'} · Qty {l.quantity} × {l.multiplier} · Entry {l.entryPrice} · Exit {l.exitPrice ?? 'Open'}</p>{l.executions?.map((fill, n) => <p key={n}>{fmtIST(fill.time)} · {fill.action} {fill.quantity} @ {fill.price} · Costs {fmtMoney(fill.costs)}</p>)}</div>)}</>}
             {[['Entry thesis', current.framework.thesis], ['Adjustments', current.framework.adjustments], ['Exit reason', current.framework.exitReason], ['Review', current.framework.review]].map(([label, value]) => value ? <div key={label}><h4>{label}</h4><p className="trade-viewer-notes">{value}</p></div> : null)}</>}
           {current.comments && <><h4>Comments</h4><p className="trade-viewer-notes">{current.comments}</p></>}

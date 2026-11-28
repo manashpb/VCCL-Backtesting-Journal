@@ -1,3 +1,4 @@
+import ScalpYamlEntry from './ScalpYamlEntry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { createTrade, fetchProfiles } from '../api';
@@ -24,7 +25,7 @@ const istTime = (value?: string | null) => value ? new Date(Date.parse(value) + 
 
 export default function TextTradeEntry({ backtest, instruments, categories, ready, loadError: configError, draft, onDraft, saving, onSaving, onSaved, onClose }: Props) {
   const [profiles, setProfiles] = useState<TradeProfile[]>([]);
-  const [profile, setProfile] = useState('prop');
+  const [profile, setProfile] = useState('options_scalping');
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -46,7 +47,7 @@ export default function TextTradeEntry({ backtest, instruments, categories, read
   const context = useMemo(() => ({ instruments, categories, profiles }), [instruments, categories, profiles]);
   const loaded = ready && profiles.length > 0;
   useEffect(() => {
-    if (loaded && !initialized.current) {
+    if (profile !== 'options_scalping' && loaded && !initialized.current) {
       initialized.current = true;
       if (!draft) { generated.current = tradeTemplate(profiles.find(p => p.id === profile) || profiles[0], context); onDraft(generated.current); }
     }
@@ -101,6 +102,7 @@ export default function TextTradeEntry({ backtest, instruments, categories, read
     } catch (e) { setSaveError((e as Error).message); toast.error((e as Error).message); }
     finally { onSaving(false); }
   }
+  if (profile === 'options_scalping') return <ScalpYamlEntry backtest={backtest} instruments={instruments} categories={categories} onSaved={onSaved} onClose={onClose} onOtherProfile={() => setProfile('prop')} />;
   return <div className="text-trade-entry">
     <div className="modal-body">
     <p className="text-muted">Edit the YAML below or load a .yaml / .txt file. Lines beginning with # are comments. Times are IST. Form and Text keep separate drafts; this tab creates the text draft.</p>

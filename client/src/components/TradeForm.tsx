@@ -1,3 +1,4 @@
+import ScalpYamlEntry from './ScalpYamlEntry';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { X, Upload, Eye } from 'lucide-react';
@@ -73,7 +74,7 @@ export default function TradeForm({ open, trade, onClose, onSaved, defaultBatchI
     setMode('form');
     setTextReady(false);
     setTextLoadError('');
-    setExtra(trade ? { profile:trade.profile || 'prop', holdingStyle:trade.holdingStyle || 'Intraday', assetType:trade.assetType || trade.contractType, account:trade.account || 'Personal', strategy:trade.strategy || '', costs:trade.costs || 0, plannedRisk:trade.plannedRisk, capitalCommitted:trade.capitalCommitted, multiplier:trade.multiplier, framework:trade.framework || emptyFramework() } : { profile:'prop', holdingStyle:'Intraday', assetType:'CFD', account:'Personal', costs:0, framework:emptyFramework() });
+    setExtra(trade ? { profile:trade.profile || 'prop', holdingStyle:trade.holdingStyle || 'Intraday', assetType:trade.assetType || trade.contractType, account:trade.account || 'Personal', strategy:trade.strategy || '', costs:trade.costs || 0, plannedRisk:trade.plannedRisk, capitalCommitted:trade.capitalCommitted, multiplier:trade.multiplier, framework:trade.framework || emptyFramework() } : { profile:'options_scalping', holdingStyle:'Intraday', assetType:'Option', account:'Personal', costs:0, framework:emptyFramework() });
     setForm(trade ? formFromTrade(trade) : emptyForm());
     setSnapshots(trade?.snapshots ?? []);
     let active = true;
@@ -101,7 +102,7 @@ export default function TradeForm({ open, trade, onClose, onSaved, defaultBatchI
 
   // Clipboard paste handler
   const handlePaste = useCallback((e: ClipboardEvent) => {
-    if (!open) return;
+    if (!open || extra.profile === 'options_scalping' || mode === 'text') return;
     const items = e.clipboardData?.items;
     if (!items) return;
     for (let i = 0; i < items.length; i++) {
@@ -114,7 +115,7 @@ export default function TradeForm({ open, trade, onClose, onSaved, defaultBatchI
         break;
       }
     }
-  }, [open, snapshots.length, form.entryDateTime, form.instrumentId, snapshotStage]);
+  }, [open, snapshots.length, form.entryDateTime, form.instrumentId, snapshotStage, extra.profile, mode]);
 
   useEffect(() => {
     document.addEventListener('paste', handlePaste);
@@ -203,16 +204,17 @@ export default function TradeForm({ open, trade, onClose, onSaved, defaultBatchI
           <button className="icon-btn" onClick={onClose} disabled={saving}><X size={16} /></button>
         </div>
 
-        <div style={{padding:20}}><BacktestFields value={bt} onChange={setBt} /></div>
-        {!trade && <div className="trade-entry-tabs" role="tablist" aria-label="Trade entry method">
+        <div style={{padding:20}}><BacktestFields value={bt} onChange={setBt} minimal={mode === 'text' || extra.profile === 'options_scalping'} /></div>
+        {!trade && extra.profile !== 'options_scalping' && <div className="trade-entry-tabs" role="tablist" aria-label="Trade entry method">
           <button id="trade-form-tab" type="button" role="tab" aria-selected={mode === 'form'} aria-controls="trade-form-panel" className={`btn ${mode === 'form' ? 'btn-primary' : ''}`} disabled={saving} onClick={() => setMode('form')}>Form</button>
           <button id="trade-text-tab" type="button" role="tab" aria-selected={mode === 'text'} aria-controls="trade-text-panel" className={`btn ${mode === 'text' ? 'btn-primary' : ''}`} disabled={saving} onClick={() => setMode('text')}>Text</button>
         </div>}
-        {!trade && <div id="trade-text-panel" role="tabpanel" aria-labelledby="trade-text-tab" hidden={mode !== 'text'} className="text-trade-panel">
+        {!trade && extra.profile !== 'options_scalping' && <div id="trade-text-panel" role="tabpanel" aria-labelledby="trade-text-tab" hidden={mode !== 'text'} className="text-trade-panel">
           <TextTradeEntry backtest={bt} instruments={instruments} categories={categories} ready={textReady} loadError={textLoadError} draft={textDraft} onDraft={setTextDraft} saving={saving} onSaving={setSaving} onSaved={onSaved} onClose={onClose} />
         </div>}
 
-        <form id="trade-form-panel" role="tabpanel" aria-labelledby={!trade ? 'trade-form-tab' : undefined} hidden={!trade && mode !== 'form'} onSubmit={handleSubmit}>
+        {extra.profile === 'options_scalping' && <ScalpYamlEntry backtest={bt} instruments={instruments} categories={categories} trade={trade} onBusy={setSaving} onSaved={onSaved} onClose={onClose} onOtherProfile={() => setExtra(v => ({...v,profile:'prop',assetType:'CFD',framework:emptyFramework()}))} />}
+        <form id="trade-form-panel" role="tabpanel" aria-labelledby={!trade ? 'trade-form-tab' : undefined} hidden={extra.profile === 'options_scalping' || (!trade && mode !== 'form')} onSubmit={handleSubmit}>
           <div className="modal-body">
             <FrameworkFields value={extra} onChange={setExtra} />
             <details open><summary>Before-entry reasoning / after-exit review</summary><div className="form-grid">{(['thesis','exitReason','review'] as const).map(key=><label className="form-field full" key={key}>{{thesis:'Before-entry thesis (record before revealing the outcome)',exitReason:'Exit reason',review:'After-exit review / deviation reason'}[key]}<textarea className="textarea" value={extra.framework?.[key]||''} onChange={e=>setExtra(v=>({...v,framework:{...(v.framework||emptyFramework()),[key]:e.target.value}}))}/></label>)}</div></details>

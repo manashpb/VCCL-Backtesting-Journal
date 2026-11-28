@@ -127,11 +127,31 @@ export async function validateFramework(db: Database, b: any, inst: any, existin
     optionSummary.delta = f.delta == null ? null : number(f.delta, 'Strike delta', -1);
     if (optionSummary.delta != null && optionSummary.delta > 1) invalid('Strike delta must be between -1 and 1');
   }
+  let capture: Record<string, number | string[]> | undefined;
+  if (f.capture !== undefined) {
+    if (p.id !== 'options_scalping' || !f.capture || typeof f.capture !== 'object' || Array.isArray(f.capture)) invalid('Invalid scalping capture');
+    const keys = 'spot_entry spot_exit delta_entry ce_oi_change_pct pe_oi_change_pct support_strike resistance_strike sr_distance_strikes support_basis resistance_basis distance_from_safe_level'.split(' ');
+    if (Object.keys(f.capture).some(k => !keys.includes(k))) invalid('Unknown scalping capture field');
+    capture = {};
+    for (const key of keys) {
+      const value = f.capture[key];
+      if(key === 'distance_from_safe_level' && (value == null || value === '')) continue;
+      if (key.endsWith('_basis')) {
+        if (!Array.isArray(value) || !value.length || value.some(v => !['volume','oi','oi_change'].includes(v)) || new Set(value).size !== value.length) invalid(`Invalid ${key}`);
+        capture[key] = value;
+      } else {
+        const n = number(value,key,key === 'distance_from_safe_level' ? -Number.MAX_VALUE : key === 'delta_entry' ? -1 : 0);
+        if (key === 'delta_entry' && n > 1 || key.endsWith('_pct') && n > 100) invalid(`Invalid ${key}`);
+        capture[key] = n;
+      }
+    }
+    if (capture.delta_entry !== optionSummary.delta) invalid('Capture delta must match strike delta');
+  }
   if (b.status === 'Closed' && !legs.length && b.exitPrice == null) invalid('Closed trades need an exit price');
   const grossPnl = b.status === 'Closed' ? Math.round((legs.length ? calculateStrategy(legs).grossRealised : (b.exitPrice - b.entryPrice) * (b.direction === 'Long' ? 1 : -1) * b.quantity * multiplier) * 100) / 100 : null;
   return { profile: p.id, holdingStyle, assetType, account: text(b.account || 'Personal', 'account'), strategy: text(b.strategy || '', 'strategy'), plannedRisk, capitalCommitted, costs, multiplier, grossPnl,
     pnl: grossPnl == null ? null : Math.round((grossPnl - (legs.length ? calculateStrategy(legs, costs).costs : costs)) * 100) / 100,
-    framework: { ...optionSummary, templateVersion: template.version, fields: template.fields, analysis,
+    framework: { ...optionSummary, ...(capture ? {capture} : {}), templateVersion: template.version, fields: template.fields, analysis,
       observedAt: f.observedAt ? date(f.observedAt, 'observation time') : '', source: text(f.source || '', 'source'),
       thesis: text(f.thesis || '', 'thesis'), exitReason: text(f.exitReason || '', 'exit reason'), review: text(f.review || '', 'review'),
       adjustments: text(f.adjustments || '', 'adjustments'), legs }
