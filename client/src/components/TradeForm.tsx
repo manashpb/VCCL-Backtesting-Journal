@@ -70,7 +70,7 @@ export default function TradeForm({ open, trade, onClose, onSaved, defaultBatchI
 
   useEffect(() => {
     if (!open) return;
-    setBt(trade ? {batchId:trade.batchId,sessionId:trade.sessionId,adherence:trade.adherence,setup:trade.setup,marketCondition:trade.marketCondition} : {batchId:defaultBatchId||Number(sessionStorage.getItem('bt-batch'))||null,adherence:'Unreviewed',setup:'',marketCondition:''});
+    setBt(trade ? {participation:trade.participation||'taken',skipReason:trade.skipReason||'',identifiedAfterOutcome:!!trade.identifiedAfterOutcome,batchId:trade.batchId,sessionId:trade.sessionId,adherence:trade.adherence,setup:trade.setup,marketCondition:trade.marketCondition} : {participation:'taken',skipReason:'',identifiedAfterOutcome:false,batchId:defaultBatchId||Number(sessionStorage.getItem('bt-batch'))||null,adherence:'Unreviewed',setup:'',marketCondition:''});
     setMode('form');
     setTextReady(false);
     setTextLoadError('');

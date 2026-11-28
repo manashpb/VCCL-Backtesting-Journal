@@ -10,7 +10,7 @@ const day = (v:any) => { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.tes
 export function backtestingRoutes(db:Database) {
   const router=express.Router();
   router.get('/', async (_req,res,next) => { try {
-    res.json({strategies:await db.all('SELECT * FROM bt_strategies ORDER BY name,version DESC'), batches:await db.all('SELECT b.*,s.name AS strategyName,s.version FROM bt_batches b JOIN bt_strategies s ON s.id=b.strategyId ORDER BY b.id DESC'), sessions:await db.all('SELECT s.*, (SELECT COUNT(*) FROM trades t WHERE t.sessionId=s.id) AS tradeCount FROM bt_sessions s ORDER BY s.date,s.id')});
+    res.json({strategies:await db.all('SELECT * FROM bt_strategies ORDER BY name,version DESC'), batches:await db.all('SELECT b.*,s.name AS strategyName,s.version FROM bt_batches b JOIN bt_strategies s ON s.id=b.strategyId ORDER BY b.id DESC'), sessions:await db.all(`SELECT s.*, (SELECT COUNT(*) FROM trades t WHERE t.sessionId=s.id AND t.participation='taken') AS tradeCount, (SELECT COUNT(*) FROM trades t WHERE t.sessionId=s.id AND t.participation!='taken') AS observedCount FROM bt_sessions s ORDER BY s.date,s.id`)});
   } catch(e){next(e);} });
   // Rules are append-only: a changed rule set always creates a new version.
   router.post('/strategies', async(req,res,next)=>{try{
@@ -42,7 +42,7 @@ export function backtestingRoutes(db:Database) {
       if(batch.status!=='Active')fail('Reopen the batch before reviewing days');
       if(date<batch.startDate||date>batch.endDate)fail('Historical date is outside the batch period');
       const old=await db.get('SELECT * FROM bt_sessions WHERE batchId=? AND date=?',[batch.id,date]);
-      if(old && (await db.get('SELECT COUNT(*) AS count FROM trades WHERE sessionId=?',[old.id])).count)fail('This day has trades; use its optional daily review instead');
+      if(old && (await db.get("SELECT COUNT(*) AS count FROM trades WHERE sessionId=? AND participation='taken'",[old.id])).count)fail('This day has trades; use its optional daily review instead');
       const context=b.context===undefined?(old?.context||''):text(b.context,'daily notes');
       const reason=text(b.skipReason,'no-trade reason')||old?.skipReason||'No trade';
       await run("INSERT INTO bt_sessions(batchId,date,context,setups,skipReason,reviewed) VALUES(?,?,?,0,?,1) ON CONFLICT(batchId,date) DO UPDATE SET context=excluded.context,skipReason=excluded.skipReason,reviewed=1",[batch.id,date,context,reason]);
@@ -72,7 +72,13 @@ export function backtestingRoutes(db:Database) {
 export async function validateBacktest(db:Database,body:any,existing:any,run:Database['run']) {
   const adherence=body.adherence??existing?.adherence??'Unreviewed';
   if(!['Unreviewed','Followed','Deviation'].includes(adherence)) fail('Invalid rule adherence');
-  const metadata={adherence,setup:text(body.setup??existing?.setup,'setup'),marketCondition:text(body.marketCondition??existing?.marketCondition,'market condition')};
+  const participation=body.participation===undefined?(existing?.participation??'taken'):body.participation;
+  if(!['taken','skipped_uncertain','missed','skipped_rule_based'].includes(participation))fail('Invalid participation');
+  const skipReason=text(body.skipReason??existing?.skipReason,'skipping reason');
+  if(participation!=='taken' && !skipReason.trim())fail('Enter a skipping reason for an observed trade');
+  const identified=body.identifiedAfterOutcome===undefined?!!existing?.identifiedAfterOutcome:body.identifiedAfterOutcome;
+  if(typeof identified!=='boolean')fail('Identified after outcome must be true or false');
+  const metadata={participation,skipReason,identifiedAfterOutcome:identified?1:0,adherence,setup:text(body.setup??existing?.setup,'setup'),marketCondition:text(body.marketCondition??existing?.marketCondition,'market condition')};
   // Called inside the trade transaction so a rejected trade cannot leave an empty day behind.
   const oldSession=existing?.sessionId ? await db.get('SELECT * FROM bt_sessions WHERE id=?',[existing.sessionId]) : null;
   if(oldSession){const oldBatch=await db.get('SELECT status FROM bt_batches WHERE id=?',[oldSession.batchId]);if(oldBatch?.status!=='Active')fail('Reopen the batch before changing trades');}

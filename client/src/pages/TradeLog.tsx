@@ -1,3 +1,4 @@
+import {participationLabels,isTaken} from '../../../shared/participation.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {fetchBacktesting, type BacktestData} from '../api';
@@ -26,6 +27,7 @@ export default function TradeLog() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<ViewMode>('card');
 
+  const [participation,setParticipation]=useState(params.get('participation')||'');
   const [filterProfile, setFilterProfile] = useState('');
   const [filterAccount, setFilterAccount] = useState('');
   // Filters
@@ -87,6 +89,7 @@ export default function TradeLog() {
   const filteredTrades = useMemo(() => {
     return trades
       .filter(t => {
+        if(participation && (participation==='observed'?isTaken(t):(t.participation||'taken')!==participation))return false;
         if (filterSession && t.sessionId!==Number(filterSession)) return false;
         if (filterBatch && t.batchId!==Number(filterBatch)) return false;
         if (filterProfile && t.profile !== filterProfile) return false;
@@ -105,7 +108,7 @@ export default function TradeLog() {
         const cmp = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv));
         return sortAsc ? cmp : -cmp;
       });
-  }, [trades, filterSession, filterBatch, btData, filterProfile, filterAccount, filterDateFrom, filterDateTo, filterStatus, filterContract, filterInstrument, filterTag, sortKey, sortAsc]);
+  }, [trades, participation, filterSession, filterBatch, btData, filterProfile, filterAccount, filterDateFrom, filterDateTo, filterStatus, filterContract, filterInstrument, filterTag, sortKey, sortAsc]);
 
   // Keep latest filtered list in a ref so the keyboard handler never goes stale,
   // and clamp the card cursor when filters shrink the list.
@@ -163,6 +166,7 @@ export default function TradeLog() {
 
       {/* Filters */}
       <div className="filters-bar">
+        <label className="form-field">Participation<select className="select" value={participation} onChange={e=>setParticipation(e.target.value)}><option value="">All records</option><option value="observed">Observed trades only</option>{Object.entries(participationLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
         <label className="form-field">Batch<select className="select" value={filterBatch} onChange={e=>{setFilterBatch(e.target.value);if(e.target.value)sessionStorage.setItem('bt-batch',e.target.value);}}><option value="">All batches</option>{btData.batches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
         <label className="form-field">Historical day<select className="select" value={filterSession} onChange={e=>{const next=new URLSearchParams(params);if(e.target.value)next.set('session',e.target.value);else next.delete('session');setParams(next);}}><option value="">All days</option>{btData.sessions.filter(s=>!filterBatch||s.batchId===Number(filterBatch)).map(s=><option key={s.id} value={s.id}>{btData.batches.find(b=>b.id===s.batchId)?.name} · {s.date}</option>)}</select></label>
         <div className="form-field"><label>Profile</label><select className="select" value={filterProfile} onChange={e => setFilterProfile(e.target.value)}><option value="">All profiles</option>{Object.entries(profileNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div>
@@ -260,12 +264,12 @@ export default function TradeLog() {
                     <td>{t.instrumentName}<small style={{display:'block',color:'#94a3b8'}}>{profileNames[t.profile || 'prop']} · {t.strategy || t.assetType}</small></td>
                     <td><span className={`chip ${t.direction === 'Long' ? 'chip-long' : 'chip-short'}`}>{t.direction}</span></td>
                     <td>{t.quantity}</td>
-                    <td>{btData.sessions.find(s=>s.id===t.sessionId)?.date||'Unassigned'}<small style={{display:'block'}}>{t.adherence} · {t.setup}</small></td>
+                    <td>{btData.sessions.find(s=>s.id===t.sessionId)?.date||'Unassigned'}<small style={{display:'block'}}>{participationLabels[t.participation||'taken']} · {t.adherence} · {t.setup}</small></td>
                     <td style={{ fontVariantNumeric: 'tabular-nums' }}>{t.entryPrice}</td>
                     <td style={{ fontVariantNumeric: 'tabular-nums', color: '#f87171' }}>{t.slPrice ?? '—'}</td>
                     <td style={{ fontVariantNumeric: 'tabular-nums', color: '#34d399' }}>{t.targetPrice ?? '—'}</td>
                     <td style={{ fontVariantNumeric: 'tabular-nums' }}>{t.exitPrice ?? '—'}</td>
-                    <td className={pnlClass(t.pnl)} style={{ fontWeight: 600 }}>{fmtPnl(t.pnl)}</td>
+                    <td className={pnlClass(t.pnl)} style={{ fontWeight: 600 }}>{!isTaken(t) && <small>Hypothetical </small>}{fmtPnl(t.pnl)}</td>
                     <td><span className={`chip ${t.status === 'Open' ? 'chip-open' : 'chip-closed'}`}>{t.status}</span></td>
                     <td style={{ whiteSpace: 'normal' }}>
                       {(t.tagNames ?? []).length > 0 ? (
@@ -334,7 +338,7 @@ export default function TradeLog() {
                         </div>
                         <div className="trade-card-meta">
                           <span>{fmtIST(t.entryDateTime)}</span>
-                          <span>{t.adherence} · {t.setup}</span><span>Qty {t.quantity} · {t.contractType}</span>
+                          <span>{participationLabels[t.participation||'taken']} · {t.adherence} · {t.setup}</span><span>Qty {t.quantity} · {t.contractType}</span>
                         </div>
                         {(t.tagNames?.length ?? 0) > 0 && (
                           <div className="tags-grid" style={{ gap: 4 }}>
@@ -344,7 +348,7 @@ export default function TradeLog() {
                           </div>
                         )}
                         <div className={`trade-card-pnl ${pnlClass(t.pnl)}`}>
-                          {fmtPnl(t.pnl)}
+                          {!isTaken(t) && <small>Hypothetical </small>}{fmtPnl(t.pnl)}
                           {t.plannedRisk && t.pnl != null ? <small> · {(t.pnl / t.plannedRisk).toFixed(2)}R</small> : null}
                           {t.status === 'Open' && t.framework?.legs.length ? <small style={{display:'block'}}>Realised {fmtPnl(t.realisedPnl)} · Unrealised {fmtPnl(t.unrealisedPnl)}</small> : null}
                         </div>

@@ -77,3 +77,9 @@ Options scalping includes optional distance_from_safe_level, blank by default
 and entered manually as a signed number. New trade Comments start with
 Market conditions, Entry reason, and Analysis headings in both Form and YAML.
 Existing notes are preserved. Empty safe-level distance is accepted when saving.
+
+### Taken and observed trades
+
+Every recording profile includes Participation: Taken (default), Skipped — uncertain, Missed, or Skipped — rule-based. Observed trades require a skipping reason and keep their hypothetical entry/exit, sizing, tags and screenshots. Mark “Identified after outcome” when appropriate; rule adherence stays independent. Record the classification and reason before revealing the outcome where possible.
+
+All backtest totals, expectancy, equity curves, drawdown, losing streaks, batch comparisons and main CSV results use Taken trades only. Results contains a separate Observed-trade review with hypothetical metrics by participation and skipping reason, and a separate CSV export. The Trade Log participation filter supports Taken, each observed class, all observed, or all records; cards/details label excluded P&L as hypothetical. JSON and trade-log CSV preserve participation, reason and hindsight flags. Existing records default to Taken during migration; history, configuration and comments remain intact. Participation is journal metadata alongside the form/YAML editor, so existing extension YAML remains compatible.

@@ -1,3 +1,4 @@
+import {participationLabels,isTaken} from '../../../shared/participation.js';
 import { contextKeys } from '../utils/scalpYaml';
 import { scalpLabels, basisLabels } from '../utils/scalpFields';
 import { useEffect, useRef, useState } from 'react';
@@ -96,11 +97,12 @@ export default function TradeViewer({ trade, position, count, onNavigate, onClos
         <div className="trade-viewer-details" aria-busy={!detail && !error}>
           <div className="section-heading"><h4>Trade details</h4><button className="btn btn-sm" onClick={() => onEdit(current.id)}>Edit trade</button></div>
           <dl className="trade-detail-grid">{[
+            ['Participation',participationLabels[current.participation||'taken']],['Identified after outcome',current.identifiedAfterOutcome?'Yes':'No'],
             ['Profile', profileNames[current.profile || 'prop']], ['Strike', current.framework?.strike ?? '—'], ['CE/PE', current.framework?.optionType || '—'],
             ['Asset / holding', `${current.assetType || current.contractType} / ${current.holdingStyle || '—'}`], ['Direction', current.direction], ['Status', current.status],
             ['Entry time (IST)', fmtIST(current.entryDateTime)], ['Exit time (IST)', fmtIST(current.exitDateTime)], ['Entry price', current.entryPrice], ['Exit price', current.exitPrice ?? '—'],
             ['Quantity', current.quantity], ['Stop / target', `${current.slPrice ?? '—'} / ${current.targetPrice ?? '—'}`], ['Gross P&L', fmtPnl(current.grossPnl)],
-            ['Costs', fmtMoney(current.totalCosts ?? current.costs)], ['Net P&L', fmtPnl(current.pnl)], ['Planned risk', fmtMoney(current.plannedRisk)],
+            ['Costs', fmtMoney(current.totalCosts ?? current.costs)], [isTaken(current)?'Net P&L':'Hypothetical net P&L (excluded)', fmtPnl(current.pnl)], ['Planned risk', fmtMoney(current.plannedRisk)],
             ['R multiple', current.pnl != null && current.plannedRisk ? (current.pnl / current.plannedRisk).toFixed(2) + 'R' : '—'],
             ['Capital / margin', fmtMoney(current.capitalCommitted)], ['Realised P&L', fmtPnl(current.realisedPnl)], ['Unrealised P&L', fmtPnl(current.unrealisedPnl)]
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -109,6 +111,7 @@ export default function TradeViewer({ trade, position, count, onNavigate, onClos
             <p>Observed: {fmtIST(current.framework.observedAt)} · Source: {current.framework.source || 'Not recorded'}</p></>}
             {current.framework.legs.length > 0 && <><h4>Legs</h4>{current.framework.legs.map((l, i) => <div className="trade-viewer-leg" key={i}><p>{l.side} {l.symbol} · {l.assetType} {l.optionType} {l.strike} · Expiry {l.expiry || '—'} · Qty {l.quantity} × {l.multiplier} · Entry {l.entryPrice} · Exit {l.exitPrice ?? 'Open'}</p>{l.executions?.map((fill, n) => <p key={n}>{fmtIST(fill.time)} · {fill.action} {fill.quantity} @ {fill.price} · Costs {fmtMoney(fill.costs)}</p>)}</div>)}</>}
             {[['Entry thesis', current.framework.thesis], ['Adjustments', current.framework.adjustments], ['Exit reason', current.framework.exitReason], ['Review', current.framework.review]].map(([label, value]) => value ? <div key={label}><h4>{label}</h4><p className="trade-viewer-notes">{value}</p></div> : null)}</>}
+          {!isTaken(current) && <><h4>Skipping reason</h4><p className="trade-viewer-notes">{current.skipReason}</p><p>Hypothetical results: excluded from backtest totals.</p></>}
           {current.comments && <><h4>Comments</h4><p className="trade-viewer-notes">{current.comments}</p></>}
         </div>
       </div>

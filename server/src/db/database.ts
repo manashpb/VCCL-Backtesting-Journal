@@ -101,7 +101,7 @@ export class Database {
     await this.run(`CREATE TABLE IF NOT EXISTS bt_batches (id INTEGER PRIMARY KEY, strategyId INTEGER NOT NULL REFERENCES bt_strategies(id), name TEXT NOT NULL, startDate TEXT NOT NULL, endDate TEXT NOT NULL, instruments TEXT NOT NULL, timeframe TEXT NOT NULL, source TEXT NOT NULL, assumptions TEXT NOT NULL, objective TEXT NOT NULL, phase TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'Active', createdAt TEXT DEFAULT CURRENT_TIMESTAMP)`);
     await this.run(`CREATE TABLE IF NOT EXISTS bt_sessions (id INTEGER PRIMARY KEY, batchId INTEGER NOT NULL REFERENCES bt_batches(id), date TEXT NOT NULL, context TEXT NOT NULL, setups INTEGER NOT NULL, skipReason TEXT NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0, UNIQUE(batchId,date))`);
     const columns = await this.all('PRAGMA table_info(trades)');
-    for (const [name, definition] of Object.entries({sessionId:'INTEGER REFERENCES bt_sessions(id)', adherence:"TEXT NOT NULL DEFAULT 'Unreviewed'", setup:"TEXT NOT NULL DEFAULT ''", marketCondition:"TEXT NOT NULL DEFAULT ''"})) {
+    for (const [name, definition] of Object.entries({participation:"TEXT NOT NULL DEFAULT 'taken'",skipReason:"TEXT NOT NULL DEFAULT ''",identifiedAfterOutcome:'INTEGER NOT NULL DEFAULT 0',sessionId:'INTEGER REFERENCES bt_sessions(id)', adherence:"TEXT NOT NULL DEFAULT 'Unreviewed'", setup:"TEXT NOT NULL DEFAULT ''", marketCondition:"TEXT NOT NULL DEFAULT ''"})) {
       if (!columns.some(c => c.name === name)) await this.run('ALTER TABLE trades ADD COLUMN ' + name + ' ' + definition);
     }
   }

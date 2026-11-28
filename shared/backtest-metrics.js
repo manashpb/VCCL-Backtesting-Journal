@@ -1,5 +1,7 @@
 // Closed-trade results; R is defined only where planned risk is positive.
-export function backtestMetrics(trades) {
+import {isTaken} from './participation.js';
+export function backtestMetrics(trades, {includeObserved=false}={}) {
+  if(!includeObserved)trades=trades.filter(isTaken);
   const closed=trades.filter(t=>t.status==='Closed' && Number.isFinite(t.pnl)).sort((a,b)=>Date.parse(a.exitDateTime||a.entryDateTime)-Date.parse(b.exitDateTime||b.entryDateTime)||a.id-b.id);
   const rs=closed.filter(t=>Number.isFinite(t.plannedRisk)&&t.plannedRisk>0).map(t=>({...t,r:t.pnl/t.plannedRisk}));
   const sum=xs=>xs.reduce((a,b)=>a+b,0), wins=closed.filter(t=>t.pnl>0), losses=closed.filter(t=>t.pnl<0);

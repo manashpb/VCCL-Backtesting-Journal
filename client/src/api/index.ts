@@ -110,7 +110,7 @@ export async function saveProfile(id: string, fields: AnalysisField[]) {
 
 export interface Strategy {id:number; name:string; version:number; rules:string;}
 export interface Batch {id:number; strategyId:number; name:string; strategyName:string; version:number; startDate:string; endDate:string; instruments:string; timeframe:string; source:string; assumptions:string; objective:string; phase:string; status:string;}
-export interface Session {id:number; batchId:number; date:string; context:string; setups:number; skipReason:string; reviewed:number; tradeCount:number;}
+export interface Session {id:number; batchId:number; date:string; context:string; setups:number; skipReason:string; reviewed:number; tradeCount:number;observedCount?:number;}
 export interface BacktestData {strategies:Strategy[]; batches:Batch[]; sessions:Session[];}
 export const fetchBacktesting=()=>request<BacktestData>('/backtesting');
 export const saveBacktest=(resource:string,body:unknown,method='POST')=>request('/backtesting/'+resource,{method,body:JSON.stringify(body)});

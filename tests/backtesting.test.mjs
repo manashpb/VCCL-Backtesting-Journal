@@ -93,5 +93,33 @@ try{
   const m=backtestMetrics([...metricTrades,{id:99,status:'Open',pnl:999,plannedRisk:100}]);assert.equal(m.count,5);assert.equal(m.winRate,40);assert.equal(m.expectancy,.6);assert.equal(m.totalR,3);assert.equal(m.drawdown,2);assert.equal(m.maxStreak,2);assert.equal(m.profitFactor,2.5);
   assert.equal(backtestMetrics([{...metricTrades[0],exitDateTime:'2025-01-01T20:00:00Z'}]).curve[0].date,'2025-01-02');
   const missing=backtestMetrics([{...metricTrades[0],plannedRisk:null}]);assert.equal(missing.rCount,0);assert.equal(missing.expectancy,null);assert.equal(missing.net,200);
+  // Participation is independent of adherence; observed outcomes never affect main results.
+  assert.equal(detail.participation,'taken');assert.equal(detail.identifiedAfterOutcome,false);
+  const baseline=backtestMetrics(await request('/api/trades'));
+  const observedBase={...trade,batchId:batch.id,sessionId:undefined,entryDateTime:'2025-01-10T04:00:00Z',exitDateTime:'2025-01-10T05:00:00Z',skipReason:'Conflicting signals',identifiedAfterOutcome:true};
+  const observedIds=[];
+  for(const participation of ['skipped_uncertain','missed','skipped_rule_based']) {
+    const created=await request('/api/trades','POST',{...observedBase,participation});observedIds.push(created.id);
+    const row=await request('/api/trades/'+created.id);assert.equal(row.participation,participation);assert.equal(row.skipReason,observedBase.skipReason);assert.equal(row.identifiedAfterOutcome,true);assert.equal(row.pnl,98);
+  }
+  assert.deepEqual(backtestMetrics(await request('/api/trades')),baseline);
+  const hypothetical=await request('/api/trades?participation=observed');assert.equal(hypothetical.length,3);
+  assert.equal(backtestMetrics(hypothetical).net,0);
+  assert.equal(backtestMetrics(hypothetical,{includeObserved:true}).net,294);
+  assert.equal((await request('/api/trades?participation=missed')).length,1);
+  await request('/api/trades?participation=invalid','GET',undefined,400);
+  const observedDay=(await request('/api/backtesting')).sessions.find(s=>s.date==='2025-01-10');assert.equal(observedDay.tradeCount,0);assert.equal(observedDay.observedCount,3);
+  await request('/api/backtesting/days/no-trade','POST',{batchId:batch.id,date:'2025-01-10',skipReason:'Only observed setups'});
+  const oldObserved=await request('/api/trades/'+observedIds[0]);
+  const {participation:omit,skipReason:omitReason,identifiedAfterOutcome:omitTiming,...oldPayload}=oldObserved;
+  await request('/api/trades/'+oldObserved.id,'PUT',{...oldPayload,comments:'Preserve participation'});
+  assert.equal((await request('/api/trades/'+oldObserved.id)).participation,omit);
+  await request('/api/trades','POST',{...observedBase,participation:'missed',skipReason:'  '},400);
+  await request('/api/trades','POST',{...observedBase,participation:'invalid'},400);
+  await request('/api/trades','POST',{...observedBase,participation:'missed',identifiedAfterOutcome:'false'},400);
+  await request('/api/trades/'+oldObserved.id,'PUT',{...oldObserved,participation:'taken',identifiedAfterOutcome:false});
+  assert.equal(backtestMetrics(await request('/api/trades')).net,baseline.net+98);
+  const excluded=metricTrades.map((t,i)=>({...t,participation:i%2?'missed':'skipped_uncertain'}));
+  assert.deepEqual(backtestMetrics([...metricTrades,...excluded]),backtestMetrics(metricTrades));
   console.log('Backtesting rules, versions, batches, sessions, trade linkage, auth, images and metrics passed');
 }finally{child.kill();await new Promise(r=>child.once('exit',r));await rm(dir,{recursive:true,force:true});}
