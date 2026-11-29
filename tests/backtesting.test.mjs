@@ -121,5 +121,33 @@ try{
   assert.equal(backtestMetrics(await request('/api/trades')).net,baseline.net+98);
   const excluded=metricTrades.map((t,i)=>({...t,participation:i%2?'missed':'skipped_uncertain'}));
   assert.deepEqual(backtestMetrics([...metricTrades,...excluded]),backtestMetrics(metricTrades));
+  // Idea library is independent from trade accounting and existing configuration.
+  assert.equal((await fetch(base+'/api/research')).status,401);
+  const beforeResearch=backtestMetrics(await request('/api/trades'));
+  const ideaBody={title:'A generic research hypothesis',hypothesis:'Test whether a repeated condition changes outcomes.',conditions:'Compare different times of day and record exceptions.',status:'Exploring',tags:['condition','condition','review']};
+  const ideaRecord=await request('/api/research','POST',ideaBody);
+  let library=await request('/api/research');assert.equal(library.length,1);assert.deepEqual(library[0].tags,['condition','review']);assert.ok(library[0].createdAt);
+  await request('/api/research','POST',{...ideaBody,title:''},400);
+  await request('/api/research','POST',{...ideaBody,status:'Proven'},400);
+  await request('/api/research','POST',{...ideaBody,tags:'wrong'},400);
+  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9ZkAAAAASUVORK5CYII=';
+  const noteBody={marketDate:'2025-01-02',comments:'Evidence that supports the hypothesis.',outcome:'Supports',screenshots:[png],batchId:batch.id,tradeId:saved.id};
+  const evidence=await request(`/api/research/${ideaRecord.id}/evidence`,'POST',noteBody);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,marketDate:'2025-02-30'},400);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,tradeId:999999},400);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,batchId:999999},400);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,outcome:'Proven'},400);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,screenshots:['data:image/svg+xml;base64,PHN2Zz4=']},400);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,screenshots:['data:image/png;base64,'+Buffer.from('not a real image').toString('base64')]},400);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,screenshots:[png,png,png,png]},400);
+  await request(`/api/research/999999/evidence`,'POST',noteBody,404);
+  await request(`/api/research/${ideaRecord.id}/evidence`,'POST',{...noteBody,marketDate:'2025-01-03',comments:'Counterexample on another day.',outcome:'Contradicts',screenshots:[],batchId:null,tradeId:null});
+  library=await request('/api/research');assert.equal(library[0].evidence.length,2);assert.equal(library[0].evidence[0].outcome,'Contradicts');
+  const originalNote=library[0].evidence.find(e=>e.id===evidence.id);assert.equal(originalNote.screenshots[0],png);assert.equal(originalNote.tradeId,saved.id);assert.ok(originalNote.createdAt);
+  await request(`/api/research/${ideaRecord.id}/evidence/${evidence.id}`,'PUT',{...noteBody,comments:'Refined evidence notes',outcome:'Inconclusive'});
+  await request(`/api/research/${ideaRecord.id}`,'PUT',{...ideaBody,status:'Testing',title:'Refined title'});
+  library=await request('/api/research');assert.equal(library[0].status,'Testing');assert.equal(library[0].evidence.find(e=>e.id===evidence.id).createdAt,originalNote.createdAt);assert.equal(library[0].evidence.find(e=>e.id===evidence.id).comments,'Refined evidence notes');
+  assert.deepEqual(backtestMetrics(await request('/api/trades')),beforeResearch);
+  console.log('Research ideas: validation, dated evidence, screenshot persistence, links, edits, auth and independent accounting passed');
   console.log('Backtesting rules, versions, batches, sessions, trade linkage, auth, images and metrics passed');
 }finally{child.kill();await new Promise(r=>child.once('exit',r));await rm(dir,{recursive:true,force:true});}

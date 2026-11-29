@@ -92,6 +92,18 @@ export class Database {
     });
     await this.migrateFramework();
     await this.migrateBacktesting();
+    await this.run(`CREATE TABLE IF NOT EXISTS research_ideas (
+      id INTEGER PRIMARY KEY, title TEXT NOT NULL, hypothesis TEXT NOT NULL,
+      conditions TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'Exploring',
+      tags TEXT NOT NULL DEFAULT '[]', createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+    await this.run(`CREATE TABLE IF NOT EXISTS research_evidence (
+      id INTEGER PRIMARY KEY, ideaId INTEGER NOT NULL REFERENCES research_ideas(id) ON DELETE CASCADE,
+      marketDate TEXT NOT NULL, comments TEXT NOT NULL, outcome TEXT NOT NULL,
+      screenshots TEXT NOT NULL DEFAULT '[]', batchId INTEGER REFERENCES bt_batches(id) ON DELETE SET NULL,
+      tradeId INTEGER REFERENCES trades(id) ON DELETE SET NULL,
+      createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+    await this.run('CREATE INDEX IF NOT EXISTS research_evidence_idea ON research_evidence(ideaId,marketDate)');
   }
 
   async migrateBacktesting() {

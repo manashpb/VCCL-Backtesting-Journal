@@ -1,3 +1,4 @@
+import {researchRoutes} from './routes/research.js';
 import express, { Request, Response, NextFunction } from 'express';
 import { backtestingRoutes } from './routes/backtesting.js';
 import path from 'path';
@@ -58,6 +59,7 @@ const db = new Database();
 await db.initialize();
 
 // Routes
+app.use('/api/research',researchRoutes(db));
 app.use('/api/backtesting', backtestingRoutes(db));
 app.use('/api/trades', tradeRoutes(db));
 app.use('/api/instruments', instrumentRoutes(db));

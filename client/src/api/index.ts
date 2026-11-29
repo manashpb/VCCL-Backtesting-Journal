@@ -114,3 +114,9 @@ export interface Session {id:number; batchId:number; date:string; context:string
 export interface BacktestData {strategies:Strategy[]; batches:Batch[]; sessions:Session[];}
 export const fetchBacktesting=()=>request<BacktestData>('/backtesting');
 export const saveBacktest=(resource:string,body:unknown,method='POST')=>request('/backtesting/'+resource,{method,body:JSON.stringify(body)});
+
+export interface ResearchEvidence {id:number;ideaId:number;marketDate:string;comments:string;outcome:string;screenshots:string[];batchId:number|null;tradeId:number|null;createdAt:string;updatedAt:string;}
+export interface ResearchIdea {id:number;title:string;hypothesis:string;conditions:string;status:string;tags:string[];createdAt:string;updatedAt:string;evidence:ResearchEvidence[];}
+export const fetchResearch=()=>request<ResearchIdea[]>('/research');
+export const saveResearch=(body:unknown,id?:number)=>request<{id:number}>('/research'+(id?'/'+id:''),{method:id?'PUT':'POST',body:JSON.stringify(body)});
+export const saveEvidence=(ideaId:number,body:unknown,id?:number)=>request<{id:number}>(`/research/${ideaId}/evidence`+(id?'/'+id:''),{method:id?'PUT':'POST',body:JSON.stringify(body)});

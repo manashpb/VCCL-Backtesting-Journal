@@ -6,6 +6,7 @@ const navItems = [
   { to: '/strategies', label: 'Strategies', icon: Target },
   { to: '/batches', label: 'Test Batches', icon: Layers },
   { to: '/sessions', label: 'Test Workspace', icon: CalendarDays },
+  { to: '/research', label: 'Research Notes', icon: BookOpen },
   { to: '/results', label: 'Results', icon: BarChart3 },
   { to: '/trades', label: 'Trade Log', icon: BookOpen },
   { to: '/configuration', label: 'Configuration', icon: Settings },

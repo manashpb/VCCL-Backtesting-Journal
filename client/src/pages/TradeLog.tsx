@@ -1,6 +1,6 @@
 import {participationLabels,isTaken} from '../../../shared/participation.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {useSearchParams} from 'react-router-dom';
+import {Link,useSearchParams} from 'react-router-dom';
 import {fetchBacktesting, type BacktestData} from '../api';
 import toast from 'react-hot-toast';
 import { Download, LayoutGrid, List, ChevronLeft, ChevronRight, Plus, Pencil, Trash2 } from 'lucide-react';
@@ -43,7 +43,7 @@ export default function TradeLog() {
   const [sortAsc, setSortAsc] = useState(false);
 
   // Card cursor for keyboard navigation
-  const [viewerId, setViewerId] = useState<number | null>(null);
+  const [viewerId, setViewerId] = useState<number | null>(Number(params.get('trade'))||null);
   const [cardCursor, setCardCursor] = useState<number>(0);
 
   // Modal
@@ -161,6 +161,7 @@ export default function TradeLog() {
           <h2>Trade Log</h2>
           <div className="sub">{trades.length} total trades · {filteredTrades.length} in view · All times in IST</div>
         </div>
+        <Link className="btn" to={'/research'+(filterBatch?'?batch='+filterBatch:'')}>Add research note</Link>
         <button className="btn btn-primary" onClick={openNew}><Plus size={16} /> New Trade</button>
       </div>
 
